@@ -5,22 +5,24 @@ Likert scale stacked bar chart plotting.
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
+from matplotlib.axes import Axes
 import seaborn as sns
-from typing import Sequence
+from typing import Sequence, cast
 
 
 def plot_likert(
     data: pd.DataFrame,
-    conditions: Sequence[str],
-    rating_col: str = "rating",
+    condition_cols: Sequence[str],
+    rating_col: str,
     levels: Sequence | None = None,
     colors: Sequence | None = None,
     legend_labels: tuple[str, str] = ("low", "high"),
     bar_height: float = 0.2,
     show_percentages: bool = True,
     figsize: tuple[float, float] = (10, 8),
-    ax: plt.Axes | None = None,
-) -> tuple[plt.Figure, plt.Axes]:
+    ax: Axes | None = None,
+) -> tuple[Figure, Axes]:
     """
     Create a hierarchical diverging bars plot for Likert scale rating data.
 
@@ -28,7 +30,7 @@ def plot_likert(
     ----------
     data : pd.DataFrame
         Long-format DataFrame with one rating per row.
-    conditions : Sequence[str]
+    condition_cols : Sequence[str]
         Column names defining the grouping hierarchy (outer to inner).
     rating_col : str
         Column name containing the Likert ratings.
@@ -67,17 +69,17 @@ def plot_likert(
     if ax is None:
         fig, ax = plt.subplots(figsize=figsize)
     else:
-        fig = ax.figure
+        fig = cast(Figure, ax.get_figure())  # Not tested for subfigures
 
     # Parse hierarchy
-    outer_col = conditions[0]  # y-axis categories
-    inner_cols = list(conditions[1:]) if len(conditions) > 1 else []
+    outer_col = condition_cols[0]  # y-axis categories
+    inner_cols = list(condition_cols[1:]) if len(condition_cols) > 1 else []
 
     outer_categories = data[outer_col].unique()
     n_outer = len(outer_categories)
 
     # Count ratings for each group
-    group_cols = list(conditions)
+    group_cols = list(condition_cols)
     counts = (
         data.groupby(group_cols)[rating_col]
         .value_counts()
@@ -100,7 +102,7 @@ def plot_likert(
     def make_key(outer, inner):
         """Build index key for counts/sample_sizes lookup."""
         if inner is None:
-            return (outer,)
+            return outer
         elif isinstance(inner, tuple):
             return (outer, *inner)
         else:
@@ -115,14 +117,15 @@ def plot_likert(
     max_right_sum = 0
     for outer_cat in outer_categories:
         for inner_val in inner_groups:
-            row = counts.loc[make_key(outer_cat, inner_val)]
+            row = cast(pd.Series, counts.loc[make_key(outer_cat, inner_val)])
             left_sum = row[left_levels].sum() + row[mid_level] * 0.5
             right_sum = row[right_levels].sum() + row[mid_level] * 0.5
             max_left_sum = max(max_left_sum, left_sum)
             max_right_sum = max(max_right_sum, right_sum)
 
     # Get sample size for percentage calculation
-    sample_sizes = data.groupby(conditions if inner_cols else [outer_col]).size()
+    sample_sizes = data.groupby(list(condition_cols) if inner_cols
+                                else [outer_col]).size()
 
     # Calculate shift for positioning bars within each group
     def calc_shift(n_groups: int, idx: int) -> float:
@@ -144,8 +147,8 @@ def plot_likert(
 
             # Get counts for this group
             key = make_key(outer_cat, inner_val)
-            row = counts.loc[key]
-            n_responses = sample_sizes.loc[key]
+            row: pd.Series = cast(pd.Series, counts.loc[key])
+            n_responses: int = sample_sizes.loc[key]
 
             # Calculate offset to center around midpoint
             left_sum = row[left_levels].sum() + row[mid_level] * 0.5
@@ -172,7 +175,8 @@ def plot_likert(
 
             # Add inner group label on left side of bars
             if inner_cols:
-                label_text = inner_val if not isinstance(inner_val, tuple) else " / ".join(map(str, inner_val))
+                label_text = (str(inner_val) if not isinstance(inner_val, tuple)
+                              else " / ".join(map(str, inner_val)))
                 ax.text(
                     -1, y, label_text,
                     ha="right", va="center",
@@ -223,7 +227,7 @@ def plot_likert(
     ax.grid(False)
 
     # Apply tight_layout first, then add legend in remaining space
-    fig.tight_layout(rect=[0, 0, 1, 0.95])
+    fig.tight_layout(rect=(0, 0, 1, 0.95))
 
     # Create legend with extreme labels and color boxes, centered on the center line
     _add_likert_legend(ax, colors, legend_labels, n_levels, max_left_sum)
@@ -232,7 +236,7 @@ def plot_likert(
 
 
 def _add_likert_legend(
-    ax: plt.Axes,
+    ax: Axes,
     colors: Sequence,
     labels: tuple[str, str],
     n_levels: int,
@@ -260,7 +264,7 @@ def _add_likert_legend(
     bar_left = center_fig_x - bar_width / 2
 
     # Create a small axes for the legend minibar
-    legend_ax = fig.add_axes([bar_left, 0.93, bar_width, bar_height])
+    legend_ax = fig.add_axes((bar_left, 0.93, bar_width, bar_height))
 
     # Draw colored rectangles for each level
     box_width = 1.0 / n_levels
