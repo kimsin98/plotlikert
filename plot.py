@@ -142,8 +142,9 @@ def plot_likert(
     max_bar_end = max_left_sum + max_right_sum
     n_col_x = max_bar_end + 2
 
-    # Collect inner label text objects for measuring width later
+    # Collect text objects for measuring width later
     inner_label_texts: list = []
+    pct_label_texts: list = []  # (text_obj, bar_left, bar_right)
 
     # Plot bars
     for outer_idx, outer_cat in enumerate(outer_categories):
@@ -173,14 +174,18 @@ def plot_likert(
                         y, width, left=x_pos, height=bar_height,
                         color=colors[i], edgecolor="white", linewidth=0.5
                     )
-                    # Show percentage label
-                    if show_percentages and width > 1:
+                    # Show percentage label (will remove if doesn't fit after draw)
+                    if show_percentages:
                         pct = width / n_responses * 100
-                        ax.text(
+                        # Use black text on light colors
+                        r, g, b = colors[i][:3]
+                        text_color = "black" if r + g + b > 1.5 else "white"
+                        txt = ax.text(
                             x_pos + width / 2, y, f"{pct:.0f}%",
                             ha="center", va="center",
-                            fontsize=9, color="white", fontweight="normal"
+                            fontsize=9, color=text_color, fontweight="normal"
                         )
+                        pct_label_texts.append((txt, x_pos, x_pos + width))
                     x_pos += width
 
             # Add inner group label on left side of bars
@@ -214,9 +219,21 @@ def plot_likert(
     # Add center line
     ax.axvline(max_left_sum, linestyle="-", color="black", alpha=0.5, linewidth=1, zorder=0)
 
+    # Draw to measure text extents
+    fig.canvas.draw()
+
+    # Remove percentage labels that don't fit in their bars
+    for txt, bar_left, bar_right in pct_label_texts:
+        bbox = txt.get_window_extent()
+        # Convert text bounds to data coordinates
+        txt_left, txt_right = ax.transData.inverted().transform(
+            [[bbox.x0, 0], [bbox.x1, 0]]
+        )[:, 0]
+        if txt_left < bar_left or txt_right > bar_right:
+            txt.remove()
+
     # Calculate x_min based on inner label widths
     if inner_label_texts:
-        fig.canvas.draw()
         min_x_data = min(
             ax.transData.inverted().transform(
                 t.get_window_extent()
