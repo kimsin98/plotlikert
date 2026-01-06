@@ -94,10 +94,17 @@ def plot_likert(
     # Determine inner groupings
     if inner_cols:
         inner_groups = counts.index.droplevel(0).unique()
-        n_inner = len(inner_groups)
     else:
         inner_groups = [None]
-        n_inner = 1
+
+    def make_key(outer, inner):
+        """Build index key for counts/sample_sizes lookup."""
+        if inner is None:
+            return (outer,)
+        elif isinstance(inner, tuple):
+            return (outer, *inner)
+        else:
+            return (outer, inner)
 
     # Track y positions and labels
     y_positions = []
@@ -107,30 +114,15 @@ def plot_likert(
     max_left_sum = 0
     max_right_sum = 0
     for outer_cat in outer_categories:
-        if inner_cols:
-            for inner_val in inner_groups:
-                try:
-                    row = counts.loc[(outer_cat, *inner_val)
-                                     if isinstance(inner_val, tuple)
-                                     else (outer_cat, inner_val)]
-                    left_sum = row[left_levels].sum() + row[mid_level] * 0.5
-                    right_sum = row[right_levels].sum() + row[mid_level] * 0.5
-                    max_left_sum = max(max_left_sum, left_sum)
-                    max_right_sum = max(max_right_sum, right_sum)
-                except KeyError:
-                    pass
-        else:
-            row = counts.loc[outer_cat]
+        for inner_val in inner_groups:
+            row = counts.loc[make_key(outer_cat, inner_val)]
             left_sum = row[left_levels].sum() + row[mid_level] * 0.5
             right_sum = row[right_levels].sum() + row[mid_level] * 0.5
             max_left_sum = max(max_left_sum, left_sum)
             max_right_sum = max(max_right_sum, right_sum)
 
     # Get sample size for percentage calculation
-    if inner_cols:
-        sample_sizes = data.groupby(conditions).size()
-    else:
-        sample_sizes = data.groupby(outer_col).size()
+    sample_sizes = data.groupby(conditions if inner_cols else [outer_col]).size()
 
     # Calculate shift for positioning bars within each group
     def calc_shift(n_groups: int, idx: int) -> float:
@@ -147,22 +139,13 @@ def plot_likert(
         y_labels.append(outer_cat)
 
         for inner_idx, inner_val in enumerate(inner_groups):
-            y_shift = calc_shift(n_inner, inner_idx)
+            y_shift = calc_shift(len(inner_groups), inner_idx)
             y = y_base + y_shift
 
             # Get counts for this group
-            try:
-                if inner_cols:
-                    key = ((outer_cat, *inner_val)
-                           if isinstance(inner_val, tuple)
-                           else (outer_cat, inner_val))
-                    row = counts.loc[key]
-                    n_responses = sample_sizes.loc[key]
-                else:
-                    row = counts.loc[outer_cat]
-                    n_responses = sample_sizes.loc[outer_cat]
-            except KeyError:
-                continue
+            key = make_key(outer_cat, inner_val)
+            row = counts.loc[key]
+            n_responses = sample_sizes.loc[key]
 
             # Calculate offset to center around midpoint
             left_sum = row[left_levels].sum() + row[mid_level] * 0.5
