@@ -13,7 +13,7 @@ def plot_likert(
     data: pd.DataFrame,
     conditions: Sequence[str],
     rating_col: str = "rating",
-    n_levels: int = 5,
+    levels: Sequence | None = None,
     colors: Sequence | None = None,
     legend_labels: tuple[str, str] = ("low", "high"),
     bar_height: float = 0.2,
@@ -31,9 +31,10 @@ def plot_likert(
     conditions : Sequence[str]
         Column names defining the grouping hierarchy (outer to inner).
     rating_col : str
-        Column name containing the Likert ratings (1 to n_levels).
-    n_levels : int
-        Number of Likert scale levels (default 5).
+        Column name containing the Likert ratings.
+    levels : Sequence, optional
+        The rating levels in order (e.g., [1, 2, 3, 4, 5]).
+        If None, derived from data as integers in [min, max] inclusive.
     colors : Sequence, optional
         Color palette for the bars. If None, uses seaborn coolwarm.
     legend_labels : tuple[str, str]
@@ -52,6 +53,13 @@ def plot_likert(
     tuple[plt.Figure, plt.Axes]
         The figure and axes objects.
     """
+    # Derive levels from data if not provided
+    if levels is None:
+        levels = list(range(int(data[rating_col].min()), int(data[rating_col].max()) + 1))
+    else:
+        levels = list(levels)
+    n_levels = len(levels)
+
     if colors is None:
         colors = sns.color_palette("coolwarm", n_levels)
     colors = list(colors)
@@ -74,13 +82,14 @@ def plot_likert(
         data.groupby(group_cols)[rating_col]
         .value_counts()
         .unstack(fill_value=0)
-        .reindex(columns=range(1, n_levels + 1), fill_value=0)
+        .reindex(columns=levels, fill_value=0)
     )
 
-    # Calculate the center level
-    mid_level = (n_levels + 1) // 2
-    left_levels = list(range(1, mid_level))
-    right_levels = list(range(mid_level + 1, n_levels + 1))
+    # Calculate the center level (index-based)
+    mid_idx = n_levels // 2
+    mid_level = levels[mid_idx]
+    left_levels = levels[:mid_idx]
+    right_levels = levels[mid_idx + 1:]
 
     # Determine inner groupings
     if inner_cols:
@@ -161,12 +170,12 @@ def plot_likert(
 
             # Draw stacked bars
             x_pos = x_offset
-            for level in range(1, n_levels + 1):
+            for i, level in enumerate(levels):
                 width = row[level]
                 if width > 0:
                     ax.barh(
                         y, width, left=x_pos, height=bar_height,
-                        color=colors[level - 1], edgecolor="white", linewidth=0.5
+                        color=colors[i], edgecolor="white", linewidth=0.5
                     )
                     # Show percentage label
                     if show_percentages and width > 1:
