@@ -249,26 +249,27 @@ def plot_likert(
     ax.set_xlim(x_min, x_max)
     y_max = (n_outer - 1) * y_spacing + y_spacing / 2
     ax.set_ylim(-y_spacing / 2, y_max)
+    ax.invert_yaxis()
 
     # Set y ticks (hide tick marks, keep labels)
     ax.set_yticks(y_positions)
     ax.set_yticklabels(y_labels, fontsize=12)
     ax.tick_params(axis="y", length=0)
 
-    # Hide x ticks but show "Percentage" and "N" labels
+    # Hide x ticks but show "Percentage" and "N" labels at top
     ax.set_xticks([])
-    # Add both labels using text
-    ax.text(max_left_sum, -0.02, "Percentage", fontsize=12, ha="center", va="top", transform=ax.get_xaxis_transform())
-    ax.text(n_col_x, -0.02, "N", fontsize=12, ha="center", va="top", transform=ax.get_xaxis_transform())
+    ax.xaxis.tick_top()
+    ax.text(max_left_sum, 1.01, "Percentage", fontsize=12, ha="center", va="bottom", transform=ax.get_xaxis_transform())
+    ax.text(n_col_x, 1.01, "N", fontsize=12, ha="center", va="bottom", transform=ax.get_xaxis_transform())
 
     # Style
     ax.spines["left"].set_visible(False)
-    ax.spines["top"].set_visible(False)
     ax.spines["right"].set_visible(False)
+    ax.spines["bottom"].set_visible(False)
     ax.grid(False)
 
-    # Apply tight_layout first, then add legend in remaining space
-    fig.tight_layout(rect=(0, 0, 1, 0.95))
+    # Apply tight_layout first, then add legend in remaining space at bottom
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
 
     # Create legend with extreme labels and color boxes, centered on the center line
     _add_likert_legend(ax, colors, legend_labels, n_levels, max_left_sum, outer_padding)
@@ -284,7 +285,7 @@ def _add_likert_legend(
     center_x: float,
     outer_padding: float,
 ) -> None:
-    """Add a single Likert scale legend at the top: minibar with extreme labels."""
+    """Add a single Likert scale legend at the bottom: minibar with extreme labels."""
     from matplotlib.patches import Rectangle
 
     fig = ax.figure
@@ -301,13 +302,13 @@ def _add_likert_legend(
     center_fig_x = ax_bbox.x0 + x_frac * ax_bbox.width
 
     # Convert outer_padding from data to figure coordinates for vertical spacing
-    padding_fig = outer_padding / (y_max - y_min) * ax_bbox.height
+    padding_fig = outer_padding / abs(y_max - y_min) * ax_bbox.height
 
     # Minibar dimensions
     bar_width = 0.12
     bar_height = 0.02
     bar_left = center_fig_x - bar_width / 2
-    bar_bottom = ax_bbox.y1 + padding_fig
+    bar_bottom = ax_bbox.y0 - padding_fig - bar_height
 
     # Create a small axes for the legend minibar
     legend_ax = fig.add_axes((bar_left, bar_bottom, bar_width, bar_height))
