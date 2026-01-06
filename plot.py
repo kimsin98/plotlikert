@@ -19,6 +19,7 @@ def plot_likert(
     colors: Sequence | None = None,
     legend_labels: tuple[str, str] = ("low", "high"),
     bar_height: float = 0.2,
+    outer_padding: float = 0.3,
     show_percentages: bool = True,
     figsize: tuple[float, float] = (10, 8),
     ax: Axes | None = None,
@@ -43,6 +44,8 @@ def plot_likert(
         Labels for the left (low) and right (high) extremes in the legend.
     bar_height : float
         Vertical thickness of each bar.
+    outer_padding : float
+        Vertical padding between outer category groups.
     show_percentages : bool
         Whether to show percentage labels on bars.
     figsize : tuple[float, float]
@@ -57,7 +60,8 @@ def plot_likert(
     """
     # Derive levels from data if not provided
     if levels is None:
-        levels = list(range(int(data[rating_col].min()), int(data[rating_col].max()) + 1))
+        levels = list(range(int(data[rating_col].min()),
+                            int(data[rating_col].max()) + 1))
     else:
         levels = list(levels)
     n_levels = len(levels)
@@ -99,6 +103,9 @@ def plot_likert(
     else:
         inner_groups = [None]
 
+    # Calculate vertical spacing between outer categories
+    y_spacing = len(inner_groups) * bar_height + outer_padding
+
     def make_key(outer, inner):
         """Build index key for counts/sample_sizes lookup."""
         if inner is None:
@@ -135,9 +142,12 @@ def plot_likert(
     max_bar_end = max_left_sum + max_right_sum
     n_col_x = max_bar_end + 2
 
+    # Collect inner label text objects for measuring width later
+    inner_label_texts: list = []
+
     # Plot bars
     for outer_idx, outer_cat in enumerate(outer_categories):
-        y_base = outer_idx
+        y_base = outer_idx * y_spacing
         y_positions.append(y_base)
         y_labels.append(outer_cat)
 
@@ -175,17 +185,18 @@ def plot_likert(
 
             # Add inner group label on left side of bars
             if inner_cols:
-                label_text = (str(inner_val) if not isinstance(inner_val, tuple)
-                              else " / ".join(map(str, inner_val)))
-                ax.text(
-                    -1, y, label_text,
+                label_str = (str(inner_val) if not isinstance(inner_val, tuple)
+                             else " / ".join(map(str, inner_val)))
+                txt = ax.text(
+                    -1, y, label_str,
                     ha="right", va="center",
                     fontsize=8, color="grey"
                 )
+                inner_label_texts.append(txt)
 
             # Add dotted line from label area to bar start
             ax.plot(
-                [0, x_offset], [y, y],
+                [-1, x_offset], [y, y],
                 linestyle=":", color="grey", alpha=0.3, linewidth=1, zorder=0
             )
 
@@ -203,11 +214,24 @@ def plot_likert(
     # Add center line
     ax.axvline(max_left_sum, linestyle="-", color="black", alpha=0.5, linewidth=1, zorder=0)
 
+    # Calculate x_min based on inner label widths
+    if inner_label_texts:
+        fig.canvas.draw()
+        min_x_data = min(
+            ax.transData.inverted().transform(
+                t.get_window_extent()
+            )[0, 0]
+            for t in inner_label_texts
+        )
+        x_min = min_x_data - 1  # margin
+    else:
+        x_min = -1
+
     # Set axis limits
     x_max = n_col_x + 3
-    x_min = -5 if inner_cols else 0
     ax.set_xlim(x_min, x_max)
-    ax.set_ylim(-0.5, n_outer - 0.5)
+    y_max = (n_outer - 1) * y_spacing + y_spacing / 2
+    ax.set_ylim(-y_spacing / 2, y_max)
 
     # Set y ticks (hide tick marks, keep labels)
     ax.set_yticks(y_positions)
@@ -230,7 +254,7 @@ def plot_likert(
     fig.tight_layout(rect=(0, 0, 1, 0.95))
 
     # Create legend with extreme labels and color boxes, centered on the center line
-    _add_likert_legend(ax, colors, legend_labels, n_levels, max_left_sum)
+    _add_likert_legend(ax, colors, legend_labels, n_levels, max_left_sum, outer_padding)
 
     return fig, ax
 
@@ -241,30 +265,35 @@ def _add_likert_legend(
     labels: tuple[str, str],
     n_levels: int,
     center_x: float,
+    outer_padding: float,
 ) -> None:
     """Add a single Likert scale legend at the top: minibar with extreme labels."""
     from matplotlib.patches import Rectangle
 
     fig = ax.figure
 
-    # Convert center_x from data coordinates to figure coordinates
     # Get the axes position in figure coordinates
     ax_bbox = ax.get_position()
 
     # Get data limits
     x_min, x_max = ax.get_xlim()
+    y_min, y_max = ax.get_ylim()
 
     # Calculate where center_x falls in figure coordinates
     x_frac = (center_x - x_min) / (x_max - x_min)
     center_fig_x = ax_bbox.x0 + x_frac * ax_bbox.width
 
-    # Minibar dimensions (narrower)
+    # Convert outer_padding from data to figure coordinates for vertical spacing
+    padding_fig = outer_padding / (y_max - y_min) * ax_bbox.height
+
+    # Minibar dimensions
     bar_width = 0.12
     bar_height = 0.02
     bar_left = center_fig_x - bar_width / 2
+    bar_bottom = ax_bbox.y1 + padding_fig
 
     # Create a small axes for the legend minibar
-    legend_ax = fig.add_axes((bar_left, 0.93, bar_width, bar_height))
+    legend_ax = fig.add_axes((bar_left, bar_bottom, bar_width, bar_height))
 
     # Draw colored rectangles for each level
     box_width = 1.0 / n_levels
