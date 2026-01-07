@@ -85,7 +85,7 @@ def plot_likert(
     # Count ratings for each group
     group_cols = list(condition_cols)
     counts = (
-        data.groupby(group_cols)[rating_col]
+        data.groupby(group_cols, observed=False)[rating_col]
         .value_counts()
         .unstack(fill_value=0)
         .reindex(columns=levels, fill_value=0)
@@ -132,7 +132,7 @@ def plot_likert(
 
     # Get sample size for percentage calculation
     sample_sizes = data.groupby(list(condition_cols) if inner_cols
-                                else [outer_col]).size()
+                                else [outer_col], observed=False).size()
 
     # Calculate shift for positioning bars within each group
     def calc_shift(n_groups: int, idx: int) -> float:
@@ -217,7 +217,8 @@ def plot_likert(
             )
 
     # Add center line
-    ax.axvline(max_left_sum, linestyle="-", color="black", alpha=0.5, linewidth=1, zorder=0)
+    ax.axvline(max_left_sum, linestyle="-", color="black", alpha=0.5, linewidth=1,
+               zorder=0)
 
     # Draw to measure text extents
     fig.canvas.draw()
@@ -259,8 +260,10 @@ def plot_likert(
     # Hide x ticks but show "Percentage" and "N" labels at top
     ax.set_xticks([])
     ax.xaxis.tick_top()
-    ax.text(max_left_sum, 1.01, "Percentage", fontsize=12, ha="center", va="bottom", transform=ax.get_xaxis_transform())
-    ax.text(n_col_x, 1.01, "N", fontsize=12, ha="center", va="bottom", transform=ax.get_xaxis_transform())
+    ax.text(max_left_sum, 1.01, "Percentage", fontsize=12, ha="center", va="bottom",
+            transform=ax.get_xaxis_transform())
+    ax.text(n_col_x, 1.01, "N", fontsize=12, ha="center", va="bottom",
+            transform=ax.get_xaxis_transform())
 
     # Style
     ax.spines["left"].set_visible(False)
@@ -316,7 +319,8 @@ def _add_likert_legend(
     # Draw colored rectangles for each level
     box_width = 1.0 / n_levels
     for i, color in enumerate(colors):
-        rect = Rectangle((i * box_width, 0), box_width, 1, facecolor=color, edgecolor="none")
+        rect = Rectangle((i * box_width, 0), box_width, 1,
+                         facecolor=color, edgecolor="none")
         legend_ax.add_patch(rect)
 
     legend_ax.set_xlim(0, 1)
@@ -324,5 +328,7 @@ def _add_likert_legend(
     legend_ax.axis("off")
 
     # Add text labels outside the minibar
-    legend_ax.text(-0.03, 0.5, labels[0], ha="right", va="center", fontsize=9, transform=legend_ax.transAxes)
-    legend_ax.text(1.03, 0.5, labels[1], ha="left", va="center", fontsize=9, transform=legend_ax.transAxes)
+    legend_ax.text(-0.03, 0.5, labels[0], ha="right", va="center", fontsize=9,
+                   transform=legend_ax.transAxes)
+    legend_ax.text(1.03, 0.5, labels[1], ha="left", va="center", fontsize=9,
+                   transform=legend_ax.transAxes)
