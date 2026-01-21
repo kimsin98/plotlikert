@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plotlikert"
+version = "0.1.0"
+description = "Plotting Likert data using modern matplotlib functions"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "numpy",
+    "pandas",
+    "matplotlib",
+    "seaborn"
+]
+
+[project.urls]
+"Source" = "https://github.com/kimsin98/plotlikert"

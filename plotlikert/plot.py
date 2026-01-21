@@ -2,7 +2,6 @@
 Likert scale stacked bar chart plotting.
 """
 
-import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
@@ -11,7 +10,7 @@ import seaborn as sns
 from typing import Sequence, cast
 
 
-def plot_likert(
+def plot_divergingbars(
     data: pd.DataFrame,
     condition_cols: Sequence[str],
     rating_col: str,
@@ -60,8 +59,9 @@ def plot_likert(
     """
     # Derive levels from data if not provided
     if levels is None:
-        levels = list(range(int(data[rating_col].min()),
-                            int(data[rating_col].max()) + 1))
+        levels = list(
+            range(int(data[rating_col].min()), int(data[rating_col].max()) + 1)
+        )
     else:
         levels = list(levels)
     n_levels = len(levels)
@@ -95,7 +95,7 @@ def plot_likert(
     mid_idx = n_levels // 2
     mid_level = levels[mid_idx]
     left_levels = levels[:mid_idx]
-    right_levels = levels[mid_idx + 1:]
+    right_levels = levels[mid_idx + 1 :]
 
     # Determine inner groupings
     if inner_cols:
@@ -131,8 +131,9 @@ def plot_likert(
             max_right_sum = max(max_right_sum, right_sum)
 
     # Get sample size for percentage calculation
-    sample_sizes = data.groupby(list(condition_cols) if inner_cols
-                                else [outer_col], observed=False).size()
+    sample_sizes = data.groupby(
+        list(condition_cols) if inner_cols else [outer_col], observed=False
+    ).size()
 
     # Calculate shift for positioning bars within each group
     def calc_shift(n_groups: int, idx: int) -> float:
@@ -171,8 +172,13 @@ def plot_likert(
                 width = row[level]
                 if width > 0:
                     ax.barh(
-                        y, width, left=x_pos, height=bar_height,
-                        color=colors[i], edgecolor="white", linewidth=0.5
+                        y,
+                        width,
+                        left=x_pos,
+                        height=bar_height,
+                        color=colors[i],
+                        edgecolor="white",
+                        linewidth=0.5,
                     )
                     # Show percentage label (will remove if doesn't fit after draw)
                     if show_percentages:
@@ -181,44 +187,76 @@ def plot_likert(
                         r, g, b = colors[i][:3]
                         text_color = "black" if r + g + b > 1.5 else "white"
                         txt = ax.text(
-                            x_pos + width / 2, y, f"{pct:.0f}%",
-                            ha="center", va="center",
-                            fontsize=9, color=text_color, fontweight="normal"
+                            x_pos + width / 2,
+                            y,
+                            f"{pct:.0f}%",
+                            ha="center",
+                            va="center",
+                            fontsize=9,
+                            color=text_color,
+                            fontweight="normal",
                         )
                         pct_label_texts.append((txt, x_pos, x_pos + width))
                     x_pos += width
 
             # Add inner group label on left side of bars
             if inner_cols:
-                label_str = (str(inner_val) if not isinstance(inner_val, tuple)
-                             else " / ".join(map(str, inner_val)))
+                label_str = (
+                    str(inner_val)
+                    if not isinstance(inner_val, tuple)
+                    else " / ".join(map(str, inner_val))
+                )
                 txt = ax.text(
-                    -1, y, label_str,
-                    ha="right", va="center",
-                    fontsize=8, color="grey"
+                    -1,
+                    y,
+                    label_str,
+                    ha="right",
+                    va="center",
+                    fontsize=8,
+                    color="grey",
                 )
                 inner_label_texts.append(txt)
 
             # Add dotted line from label area to bar start
             ax.plot(
-                [-1, x_offset], [y, y],
-                linestyle=":", color="grey", alpha=0.3, linewidth=1, zorder=0
+                [-1, x_offset],
+                [y, y],
+                linestyle=":",
+                color="grey",
+                alpha=0.3,
+                linewidth=1,
+                zorder=0,
             )
 
             # Add N label and dotted line on right
             ax.plot(
-                [x_pos, n_col_x - 1], [y, y],
-                linestyle=":", color="grey", alpha=0.3, linewidth=1, zorder=0
+                [x_pos, n_col_x - 1],
+                [y, y],
+                linestyle=":",
+                color="grey",
+                alpha=0.3,
+                linewidth=1,
+                zorder=0,
             )
             ax.text(
-                n_col_x, y, str(n_responses),
-                ha="center", va="center",
-                fontsize=8, color="grey"
+                n_col_x,
+                y,
+                str(n_responses),
+                ha="center",
+                va="center",
+                fontsize=8,
+                color="grey",
             )
 
     # Add center line
-    ax.axvline(max_left_sum, linestyle="-", color="black", alpha=0.5, linewidth=1,
-               zorder=0)
+    ax.axvline(
+        max_left_sum,
+        linestyle="-",
+        color="black",
+        alpha=0.5,
+        linewidth=1,
+        zorder=0,
+    )
 
     # Draw to measure text extents
     fig.canvas.draw()
@@ -236,9 +274,7 @@ def plot_likert(
     # Calculate x_min based on inner label widths
     if inner_label_texts:
         min_x_data = min(
-            ax.transData.inverted().transform(
-                t.get_window_extent()
-            )[0, 0]
+            ax.transData.inverted().transform(t.get_window_extent())[0, 0]
             for t in inner_label_texts
         )
         x_min = min_x_data - 1  # margin
@@ -260,10 +296,24 @@ def plot_likert(
     # Hide x ticks but show "Percentage" and "N" labels at top
     ax.set_xticks([])
     ax.xaxis.tick_top()
-    ax.text(max_left_sum, 1.01, "Percentage", fontsize=12, ha="center", va="bottom",
-            transform=ax.get_xaxis_transform())
-    ax.text(n_col_x, 1.01, "N", fontsize=12, ha="center", va="bottom",
-            transform=ax.get_xaxis_transform())
+    ax.text(
+        max_left_sum,
+        1.01,
+        "Percentage",
+        fontsize=12,
+        ha="center",
+        va="bottom",
+        transform=ax.get_xaxis_transform(),
+    )
+    ax.text(
+        n_col_x,
+        1.01,
+        "N",
+        fontsize=12,
+        ha="center",
+        va="bottom",
+        transform=ax.get_xaxis_transform(),
+    )
 
     # Style
     ax.spines["left"].set_visible(False)
@@ -275,7 +325,9 @@ def plot_likert(
     fig.tight_layout(rect=(0, 0.05, 1, 1))
 
     # Create legend with extreme labels and color boxes, centered on the center line
-    _add_likert_legend(ax, colors, legend_labels, n_levels, max_left_sum, outer_padding)
+    _add_likert_legend(
+        ax, colors, legend_labels, n_levels, max_left_sum, outer_padding
+    )
 
     return fig, ax
 
@@ -319,8 +371,9 @@ def _add_likert_legend(
     # Draw colored rectangles for each level
     box_width = 1.0 / n_levels
     for i, color in enumerate(colors):
-        rect = Rectangle((i * box_width, 0), box_width, 1,
-                         facecolor=color, edgecolor="none")
+        rect = Rectangle(
+            (i * box_width, 0), box_width, 1, facecolor=color, edgecolor="none"
+        )
         legend_ax.add_patch(rect)
 
     legend_ax.set_xlim(0, 1)
@@ -328,7 +381,21 @@ def _add_likert_legend(
     legend_ax.axis("off")
 
     # Add text labels outside the minibar
-    legend_ax.text(-0.03, 0.5, labels[0], ha="right", va="center", fontsize=9,
-                   transform=legend_ax.transAxes)
-    legend_ax.text(1.03, 0.5, labels[1], ha="left", va="center", fontsize=9,
-                   transform=legend_ax.transAxes)
+    legend_ax.text(
+        -0.03,
+        0.5,
+        labels[0],
+        ha="right",
+        va="center",
+        fontsize=9,
+        transform=legend_ax.transAxes,
+    )
+    legend_ax.text(
+        1.03,
+        0.5,
+        labels[1],
+        ha="left",
+        va="center",
+        fontsize=9,
+        transform=legend_ax.transAxes,
+    )
